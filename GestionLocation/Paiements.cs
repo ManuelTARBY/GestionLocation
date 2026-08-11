@@ -11,6 +11,7 @@ using MailKit.Security;
 using Developpez.Dotnet;
 using iTextFont = iTextSharp.text.Font;
 using iTextBaseColor = iTextSharp.text.BaseColor;
+using GestionLocation.DTO;
 
 namespace GestionLocation
 {
@@ -404,18 +405,18 @@ namespace GestionLocation
             string cheminLog = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "erreur_quittance.log");
 
             const string reqFull = @"
-        SELECT 
-            u.nomuser, u.prenomuser, u.adresseuser, u.cpuser, u.villeuser,
-            loc.debutlocation, loc.finlocation,
-            l.nomlocataire, l.prenomlocataire, l.emailocataire,
-            b.charges, b.loyercc, b.adressebien, b.cpbien, b.villebien,
-            p.montantpaye, p.datepaiement, p.periodefacturee
-        FROM paiement p
-        JOIN location loc ON p.idlocation = loc.idlocation
-        JOIN locataire l ON loc.idlocataire = l.idlocataire
-        JOIN bien b ON loc.idbien = b.idbien
-        JOIN utilisateur u ON u.iduser = @idUser
-        WHERE p.idpaiement = @idPaiement";
+            SELECT 
+                u.nomuser, u.prenomuser, u.adresseuser, u.cpuser, u.villeuser,
+                loc.debutlocation, loc.finlocation,
+                l.nomlocataire, l.prenomlocataire, l.emailocataire,
+                b.charges, b.loyercc, b.adressebien, b.cpbien, b.villebien,
+                p.montantpaye, p.datepaiement, p.periodefacturee
+            FROM paiement p
+            JOIN location loc ON p.idlocation = loc.idlocation
+            JOIN locataire l ON loc.idlocataire = l.idlocataire
+            JOIN bien b ON loc.idbien = b.idbien
+            JOIN utilisateur u ON u.iduser = @idUser
+            WHERE p.idpaiement = @idPaiement";
 
             try
             {
@@ -442,9 +443,14 @@ namespace GestionLocation
                         DateTime datDebutLoc = reader["debutlocation"] != DBNull.Value ? Convert.ToDateTime(reader["debutlocation"]) : DateTime.Today;
                         DateTime datFinLoc = reader["finlocation"] != DBNull.Value ? Convert.ToDateTime(reader["finlocation"]) : DateTime.Today;
 
-                        string nomLoc = reader["nomlocataire"]?.ToString() ?? "";
-                        string prenomLoc = reader["prenomlocataire"]?.ToString() ?? "";
-                        this.leLocataire = $"{prenomLoc} {nomLoc}";
+                        // Données locataire
+                        string[] lesPrenoms = reader["prenomlocataire"].ToString()?.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries) ?? new string[0];
+                        LocataireDTO locataire = new LocataireDTO
+                        {
+                            PrenomComplet = reader["prenomlocataire"]?.ToString() ?? "",
+                            PrenomSimple = lesPrenoms.Length > 0 ? lesPrenoms[0].Trim() : "",
+                            Nom = reader["nomlocataire"]?.ToString() ?? ""
+                        };
                         this.emailLocataire = reader["emailocataire"]?.ToString() ?? "";
 
                         decimal charges = reader["charges"] != DBNull.Value ? Convert.ToDecimal(reader["charges"]) : 0m;
@@ -465,10 +471,10 @@ namespace GestionLocation
                         string strDatePaiement = (datePaiement == DateTime.MinValue || datePaiement.Year <= 1) ? "-" : datePaiement.ToString("dd/MM/yyyy");
 
                         // 2. Préparation du chemin du fichier PDF
-                        string dossierQuittances = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Quittances");
+                        string dossierQuittances = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"Quittances\\{locataire.NomPrenomSimple}");
                         Directory.CreateDirectory(dossierQuittances);
 
-                        string nomFichierBrut = $"Quittance {this.leLocataire} - {this.laPeriode}.pdf";
+                        string nomFichierBrut = $"Quittance {locataire.NomPrenomSimple} - {this.laPeriode}.pdf";
                         string nomFichierSain = string.Join("_", nomFichierBrut.Split(Path.GetInvalidFileNameChars()));
                         string cheminFichier = Path.Combine(dossierQuittances, nomFichierSain);
 
@@ -479,8 +485,6 @@ namespace GestionLocation
                             {
                                 PdfWriter.GetInstance(quittance, fs);
                                 quittance.Open();
-
-                                
 
                                 // Polices iTextSharp
                                 iTextFont fTitre = FontFactory.GetFont(FontFactory.HELVETICA, 18f, iTextFont.BOLD, iTextBaseColor.Black);
@@ -499,7 +503,7 @@ namespace GestionLocation
 
                                 Paragraph enTeteLocataire = new Paragraph("Le locataire :", fGrasSouligne) { Alignment = Element.ALIGN_RIGHT };
                                 quittance.Add(enTeteLocataire);
-                                quittance.Add(new Paragraph($"{this.leLocataire}\n{adresseRueBien}\n{adresseCpVilleBien}\n\n", fItalique) { Alignment = Element.ALIGN_RIGHT });
+                                quittance.Add(new Paragraph($"{locataire.NomPrenomComplet}\n{adresseRueBien}\n{adresseCpVilleBien}\n\n", fItalique) { Alignment = Element.ALIGN_RIGHT });
 
                                 string villeCapitalize = Global.Capitalize(adresseVilleBailleur);
                                 quittance.Add(new Paragraph($"Fait à {villeCapitalize}, le {DateTime.Today:dd MMMM yyyy}\n\n", fItalique) { Alignment = Element.ALIGN_RIGHT });
@@ -524,7 +528,7 @@ namespace GestionLocation
                                 string centimesText = centimesVal > 0 ? $" et {NumberConverter.Spell((int)centimesVal)} centimes" : string.Empty;
 
                                 string blocContenu = $"\nJe soussigné {this.leBailleur} propriétaire du logement désigné ci-dessus, déclare avoir reçu de " +
-                                    $"{this.leLocataire} la somme de {totalRecu:F2}€ ({NumberConverter.Spell((int)euros)} euros" +
+                                    $"{locataire.NomPrenomComplet} la somme de {totalRecu:F2}€ ({NumberConverter.Spell((int)euros)} euros" +
                                     $"{centimesText}) au titre du paiement du loyer et des charges pour la " +
                                     $"période du {strPeriodeFacturee} au {periodeFin} et lui en donne quittance sous réserve de tous mes droits.\n\n";
                                 quittance.Add(new Paragraph(blocContenu, fItalique) { Alignment = Element.ALIGN_JUSTIFIED });

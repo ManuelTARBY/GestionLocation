@@ -236,6 +236,7 @@
     <Compile Include="DateAssurance.Designer.cs">
       <DependentUpon>DateAssurance.cs</DependentUpon>
     </Compile>
+    <Compile Include="DTO\LocataireDTO.cs" />
     <Compile Include="DTO\UtilisateurDTO.cs" />
     <Compile Include="FicheBien.cs">
       <SubType>Form</SubType>
