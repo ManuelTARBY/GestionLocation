@@ -17,7 +17,9 @@ namespace GestionLocation
 {
     public partial class Paiements : Form
     {
-        private string req, laPeriode, leLocataire, leBailleur;
+        private string req, laPeriode;
+        public UtilisateurDTO bailleur = new UtilisateurDTO();
+        public LocataireDTO locataire = new LocataireDTO();
         private readonly string idUser;
         private string emailLocataire;
         private int idLocation;
@@ -435,17 +437,25 @@ namespace GestionLocation
                         }
 
                         // 1. Extraction sécurisée (protection contre les champs NULL en BDD)
-                        this.leBailleur = $"{reader["prenomuser"]} {reader["nomuser"]}";
-                        string adresseRueBailleur = reader["adresseuser"]?.ToString() ?? "";
-                        string adresseCpBailleur = reader["cpuser"]?.ToString() ?? "";
-                        string adresseVilleBailleur = reader["villeuser"]?.ToString() ?? "";
+                        this.bailleur = new UtilisateurDTO
+                        {
+                            Nom = reader["nomuser"]?.ToString() ?? "",
+                            Prenom = reader["prenomuser"]?.ToString() ?? "",
+                            Adresse = reader["adresseuser"]?.ToString() ?? "",
+                            CodePostal = reader["cpuser"]?.ToString() ?? "",
+                            Ville = reader["villeuser"]?.ToString() ?? ""
+                        };
+                        //this.leBailleur = $"{reader["prenomuser"]} {reader["nomuser"]}";
+                        //string adresseRueBailleur = reader["adresseuser"]?.ToString() ?? "";
+                        //string adresseCpBailleur = reader["cpuser"]?.ToString() ?? "";
+                        //string adresseVilleBailleur = reader["villeuser"]?.ToString() ?? "";
 
                         DateTime datDebutLoc = reader["debutlocation"] != DBNull.Value ? Convert.ToDateTime(reader["debutlocation"]) : DateTime.Today;
                         DateTime datFinLoc = reader["finlocation"] != DBNull.Value ? Convert.ToDateTime(reader["finlocation"]) : DateTime.Today;
 
                         // Données locataire
                         string[] lesPrenoms = reader["prenomlocataire"].ToString()?.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries) ?? new string[0];
-                        LocataireDTO locataire = new LocataireDTO
+                        this.locataire = new LocataireDTO
                         {
                             PrenomComplet = reader["prenomlocataire"]?.ToString() ?? "",
                             PrenomSimple = lesPrenoms.Length > 0 ? lesPrenoms[0].Trim() : "",
@@ -499,13 +509,13 @@ namespace GestionLocation
 
                                 Paragraph enTeteBailleur = new Paragraph("Le bailleur :", fGrasSouligne) { Alignment = Element.ALIGN_LEFT };
                                 quittance.Add(enTeteBailleur);
-                                quittance.Add(new Paragraph($"{this.leBailleur}\n{adresseRueBailleur}\n{adresseCpBailleur} {adresseVilleBailleur}", fItalique) { Alignment = Element.ALIGN_LEFT });
+                                quittance.Add(new Paragraph($"{bailleur.NomComplet}\n{bailleur.Adresse}\n{bailleur.CodePostal} {bailleur.Ville}", fItalique) { Alignment = Element.ALIGN_LEFT });
 
                                 Paragraph enTeteLocataire = new Paragraph("Le locataire :", fGrasSouligne) { Alignment = Element.ALIGN_RIGHT };
                                 quittance.Add(enTeteLocataire);
                                 quittance.Add(new Paragraph($"{locataire.NomPrenomComplet}\n{adresseRueBien}\n{adresseCpVilleBien}\n\n", fItalique) { Alignment = Element.ALIGN_RIGHT });
 
-                                string villeCapitalize = Global.Capitalize(adresseVilleBailleur);
+                                string villeCapitalize = Global.Capitalize(bailleur.Ville);
                                 quittance.Add(new Paragraph($"Fait à {villeCapitalize}, le {DateTime.Today:dd MMMM yyyy}\n\n", fItalique) { Alignment = Element.ALIGN_RIGHT });
 
                                 quittance.Add(new Paragraph("Adresse de la location :", fGrasSouligne) { Alignment = Element.ALIGN_LEFT });
@@ -527,7 +537,7 @@ namespace GestionLocation
                                 long centimesVal = (long)Math.Round((totalRecu - euros) * 100);
                                 string centimesText = centimesVal > 0 ? $" et {NumberConverter.Spell((int)centimesVal)} centimes" : string.Empty;
 
-                                string blocContenu = $"\nJe soussigné {this.leBailleur} propriétaire du logement désigné ci-dessus, déclare avoir reçu de " +
+                                string blocContenu = $"\nJe soussigné {bailleur.NomComplet} propriétaire du logement désigné ci-dessus, déclare avoir reçu de " +
                                     $"{locataire.NomPrenomComplet} la somme de {totalRecu:F2}€ ({NumberConverter.Spell((int)euros)} euros" +
                                     $"{centimesText}) au titre du paiement du loyer et des charges pour la " +
                                     $"période du {strPeriodeFacturee} au {periodeFin} et lui en donne quittance sous réserve de tous mes droits.\n\n";
@@ -556,9 +566,9 @@ namespace GestionLocation
                                 quittance.Add(tabDetails);
                                 quittance.Add(new Phrase("\n"));
 
-                                quittance.Add(new Paragraph(this.leBailleur, fGras) { Alignment = Element.ALIGN_RIGHT });
+                                quittance.Add(new Paragraph(bailleur.NomComplet, fGras) { Alignment = Element.ALIGN_RIGHT });
 
-                                string cheminSignature = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Signature", $"{this.leBailleur}.png");
+                                string cheminSignature = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Signature", $"{bailleur.NomComplet}.png");
                                 if (File.Exists(cheminSignature))
                                 {
                                     using (var imgStream = new FileStream(cheminSignature, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -607,7 +617,7 @@ namespace GestionLocation
             }
 
             string dossierQuittances = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Quittances");
-            string chemin = Path.Combine(dossierQuittances, $"Quittance {this.leLocataire} - {this.laPeriode}.pdf");
+            string chemin = Path.Combine(dossierQuittances, $"Quittance {locataire.NomPrenomSimple} - {this.laPeriode}.pdf");
 
             if (!File.Exists(chemin))
             {
@@ -618,7 +628,7 @@ namespace GestionLocation
 
             var email = new MimeMessage();
             email.From.Add(new MailboxAddress(Global.User, Global.EmailUser));
-            email.To.Add(new MailboxAddress(this.leLocataire, this.emailLocataire));
+            email.To.Add(new MailboxAddress(locataire.NomPrenomSimple, this.emailLocataire));
             email.Subject = $"Votre quittance de loyer de {this.laPeriode}";
             email.Bcc.Add(new MailboxAddress(Global.User, Global.EmailUser));
 
@@ -628,7 +638,7 @@ namespace GestionLocation
             {
                 HtmlBody = $"<p>Bonjour,<br /></p>" +
                            $"<p>Veuillez trouver, ci-jointe, votre quittance de loyer {de}{this.laPeriode}.<br /><br /></p>" +
-                           $"<p>Cordialement,<br /><strong>{this.leBailleur}</strong></p>"
+                           $"<p>Cordialement,<br /><strong>{bailleur.NomComplet}</strong></p>"
             };
 
             builder.Attachments.Add(chemin);
