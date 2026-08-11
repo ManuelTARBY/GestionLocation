@@ -122,6 +122,7 @@ GestionLocation/
 ├── Accueil.cs                     # Fenêtre principale après connexion
 ├── AjoutModifUtilisateurs.cs      # Création / modification d'un utilisateur
 ├── DTO/
+    ├── LocataireDTO.cs            # DTO représentant un locataire (namespace GestionLocation.DTO)
 │   └── UtilisateurDTO.cs          # DTO représentant un utilisateur (namespace GestionLocation.DTO)
 ├── Biens.cs                       # Liste des biens
 ├── AjoutModifBiens.cs             # Création / modification d'un bien
