@@ -92,6 +92,7 @@ namespace GestionLocation
             Locations location = new Locations(this);
             this.Visible = false;
             location.ShowDialog();
+            this.AfficherLocations();
             this.Visible = true;
         }
 
